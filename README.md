@@ -1,70 +1,142 @@
-# Getting Started with Create React App
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+# Spring Security + JWT 발급 연습
 
-## Available Scripts
+2025.08.26
 
-In the project directory, you can run:
+---
 
-### `npm start`
+## 📌 Backend (Spring Boot)
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+### 프로젝트 설정
+1. Spring Starter Project 생성
+2. Dependencies:  
+   - Lombok  
+   - Validation  
+   - Spring Data JPA  
+   - H2 Database  
+   - Spring Security  
+   - Spring Web
+3. `build.gradle`에 JWT 의존성 추가
+4. `application.properties`에 서버포트, H2 설정, JPA 설정, SQL 초기화, JSON 직렬화, JWT 설정
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+---
 
-### `npm test`
+### 패키지 구조 및 파일
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+**`com.example.demo.user`**
+- `Role` Enum 생성 (ROLE_USER, ROLE_ADMIN)
+- `User` 엔티티 생성
+- `UserRepository` 생성
 
-### `npm run build`
+**`com.example.demo.config`**
+- `AppInitConfig` : 앱 시작 시 기본 계정(admin, user) 주입
+- `SecurityConfig` : Spring Security + JWT 설정
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+**`com.example.demo.auth.jwt`**
+- `JwtProvider` : 토큰 발급/검증
+- `JwtAuthenticationFilter` : 토큰 검증 필터
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+**`com.example.demo.auth.dto`**
+- `LoginRequest` : 로그인 요청 DTO
+- `AuthResponse` : 로그인 응답 DTO
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+**`com.example.demo.auth`**
+- `AuthController` : 로그인/내 정보 확인 API
 
-### `npm run eject`
+---
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+### JWT 키 생성 (PowerShell)
+```powershell
+[Convert]::ToBase64String((1..32 | ForEach-Object {Get-Random -Maximum 256}))
+````
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+예시:
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+```
+LdB9l6etB6jp0G0RSUvOJ1XdyA35XG2OK+yoLZKkfS8=
+```
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+---
 
-## Learn More
+### application.properties
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+```properties
+jwt.secret=VGhpcy1pcy1hLXN1cGVyLXNlY3JldC1rZXktMzJieXRlcw==
+jwt.expires-minutes=30
+```
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+---
 
-### Code Splitting
+### Postman 확인
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
+* `POST http://localhost:8081/auth/login` → 로그인 후 토큰 발급
+* `GET  http://localhost:8081/auth/me` → 200 응답 확인
 
-### Analyzing the Bundle Size
+---
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
+### Security 인가 규칙
 
-### Making a Progressive Web App
+```java
+.authorizeHttpRequests(auth -> auth
+    .requestMatchers("/auth/login").permitAll()
+    .requestMatchers("/admin/**").hasRole("ADMIN")
+    .requestMatchers("/user/**").hasAnyRole("USER","ADMIN")
+    .anyRequest().authenticated()
+)
+```
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
+**추가 컨트롤러**
 
-### Advanced Configuration
+* `AdminController` : 테스트용 (ADMIN 전용)
+* `UserController` : 테스트용 (USER/ADMIN 전용)
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
+**기타**
 
-### Deployment
+* `WebConfig` : 전역 CORS 설정 클래스
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
+---
 
-### `npm run build` fails to minify
+## 📌 Frontend (React)
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+### 프로젝트 생성
+
+```bash
+npx create-react-app frontend
+npm i axios react-router-dom zustand jwt-decode
+```
+
+### 폴더 구조
+
+```
+src/
+  pages/
+    LoginPage.jsx
+    UserPage.jsx
+    AdminPage.jsx
+  store/
+    useAuthStore.js
+  App.jsx
+  index.js
+  Layout.jsx
+  UnauthorizedPage.jsx
+```
+
+### 파일 설명
+
+* **`useAuthStore.js`** : 로그인/로그아웃 상태 관리 (토큰 저장/삭제)
+* **`LoginPage.jsx`** : 로그인 폼, 로그인 성공 시 권한별 페이지 이동
+* **`UserPage.jsx` / `AdminPage.jsx`** : 권한별 전용 화면
+* **`UnauthorizedPage.jsx`** : 권한 없는 사용자 접근 시 안내
+* **`Layout.jsx`** : 전체 레이아웃 (좌측 메뉴 + 메인 + 하단 상태 콘솔)
+* **`App.jsx`** : 라우팅 & 권한 분기 총괄
+* **`index.js`** : React 앱 시작점
+
+---
+
+## ✅ 테스트 흐름
+
+1. Postman으로 관리자 로그인 → JWT 토큰 발급
+2. `/admin/ping` 접근 시 토큰 포함 → 정상 응답 확인
+3. 프론트엔드 로그인 → 토큰 저장 → 권한에 따라 다른 페이지 접근
+
+
