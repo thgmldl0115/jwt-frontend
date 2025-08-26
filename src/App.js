@@ -1,24 +1,34 @@
-import logo from './logo.svg';
-import './App.css';
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import Layout from "./components/Layout";
+import LoginPage from "./pages/LoginPage";
+import UserPage from "./pages/UserPage";
+import AdminPage from "./pages/AdminPage";
+import UnauthorizedPage from "./pages/UnauthorizedPage";
+import { useAuthStore } from "./store/useAuthStore";
 
 function App() {
+  const { user } = useAuthStore();
+
   return (
-    <div className="App">
-      <header className="App-header">
-        <img src={logo} className="App-logo" alt="logo" />
-        <p>
-          Edit <code>src/App.js</code> and save to reload.
-        </p>
-        <a
-          className="App-link"
-          href="https://reactjs.org"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Learn React
-        </a>
-      </header>
-    </div>
+    <BrowserRouter>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/user" element={user ? <UserPage /> : <Navigate to="/login" />} />
+          <Route
+            path="/admin"
+            element={
+              user
+                ? (user.roles.includes("ROLE_ADMIN") 
+                    ? <AdminPage /> 
+                    : <UnauthorizedPage />)
+                : <Navigate to="/login" />
+            }
+          />
+          <Route path="*" element={<Navigate to="/login" />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
   );
 }
 
